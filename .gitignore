@@ -208,3 +208,10 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://www.toptal.com/developers/gitignore/api/git,node,windows,visualstudiocode,sass
+
+### Xcode (iOS app) ###
+ios/build/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
