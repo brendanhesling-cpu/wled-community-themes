@@ -54,6 +54,21 @@ It talks to your lights directly over your Wi-Fi. No account or cloud is involve
 - A Control Center toggle.
 - Siri and Shortcuts actions: toggle, brightness, colour, preset, sleep timer.
 
+**Creative tools**
+- **Music mode.** Your iPhone's microphone drives the light. It can feed WLED's own
+  sound-reactive effects (no microphone needed on the light), or make any light pulse to the
+  beat. Includes a live 16-band visualiser.
+- **Camera colour.** Aim at anything and copy its colour, or let the lights follow the camera live.
+- **Palette studio.** Build a gradient, or pull the colours out of a photo, then save it to the
+  light as a custom palette.
+- **Scenes.** Save the look of several lights and bring it all back with one tap.
+- **Copy look.** Send one light's effect and colours to your other lights.
+- **Sleep timer countdown** on the Lock Screen and in the Dynamic Island.
+- **Backups.** Save presets and settings to the Files app, and restore presets later.
+- **Whole-network scan** for lights that auto-discovery misses.
+- **Home Screen shortcuts** (long-press the app icon), shake for a random effect, and a
+  favourite-effects row on the Control screen.
+
 **Settings**
 - Light/dark theme.
 - Accent colour, including "Follow light", which tints the app with your light's colour.
