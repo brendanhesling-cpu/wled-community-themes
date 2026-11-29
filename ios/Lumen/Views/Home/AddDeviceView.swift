@@ -59,6 +59,17 @@ struct AddDeviceView: View {
                             }
                         }
                     }
+                    if let progress = discovery.subnetProgress {
+                        ProgressView(value: progress) {
+                            Text("Checking every address on your Wi-Fi…").font(.footnote)
+                        }
+                    } else {
+                        Button {
+                            discovery.scanSubnet()
+                        } label: {
+                            Label("Scan the whole network", systemImage: "network")
+                        }
+                    }
                 } header: {
                     Text("On your Wi-Fi")
                 } footer: {

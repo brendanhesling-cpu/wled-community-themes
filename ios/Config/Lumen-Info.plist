@@ -11,6 +11,39 @@
 		<string>_wled._tcp</string>
 		<string>_http._tcp</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Music mode listens to the room so your lights can move with the music. Sound never leaves your network.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Point your camera at something to copy its color to your lights.</string>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>lumen.allOff</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>All lights off</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>lightbulb.slash</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>lumen.allOn</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>All lights on</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>lightbulb.max.fill</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>lumen.music</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Music mode</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>waveform</string>
+		</dict>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

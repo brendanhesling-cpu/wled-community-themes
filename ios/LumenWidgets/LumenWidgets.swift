@@ -7,6 +7,7 @@ struct LumenWidgetsBundle: WidgetBundle {
     var body: some Widget {
         LightWidget()
         PowerControl()
+        SleepTimerLiveActivity()
     }
 }
 

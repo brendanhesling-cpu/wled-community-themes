@@ -22,6 +22,8 @@ enum WLEDError: LocalizedError {
 protocol WLEDTransport: AnyObject {
     func get(_ path: String) async throws -> Data
     func post(_ path: String, body: Data) async throws -> Data
+    /// Uploads a file to the light's storage (like WLED's /edit page does).
+    func upload(filename: String, data: Data) async throws
     var host: String { get }
     var isDemo: Bool { get }
 }
@@ -73,6 +75,21 @@ final class HTTPTransport: WLEDTransport {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = body
         return try await perform(req)
+    }
+
+    func upload(filename: String, data: Data) async throws {
+        let boundary = "LumenBoundary\(UUID().uuidString)"
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"data\"; filename=\"/\(filename)\"\r\n".utf8))
+        body.append(Data("Content-Type: application/json\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        var req = URLRequest(url: url("/upload"))
+        req.httpMethod = "POST"
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        req.httpBody = body
+        _ = try await perform(req)
     }
 
     private func perform(_ req: URLRequest) async throws -> Data {
@@ -186,6 +203,36 @@ struct WLEDClient {
 
     func fetchPresets() async throws -> [WLEDPreset] {
         WLEDPreset.parseList(try await transport.get("/presets.json"))
+    }
+
+    func fetchPresetsRaw() async throws -> Data {
+        try await transport.get("/presets.json")
+    }
+
+    func fetchConfigRaw() async throws -> Data {
+        try await transport.get("/cfg.json")
+    }
+
+    /// Changes device configuration (only the keys given are touched).
+    func sendConfig(_ patch: [String: Any]) async throws {
+        guard let data = JSON.data(patch) else { throw WLEDError.decoding }
+        _ = try await transport.post("/json/cfg", body: data)
+    }
+
+    /// Saves a custom palette into slot 0...9 (`palette0.json` … `palette9.json`).
+    func uploadPalette(slot: Int, stops: [(position: Int, color: RGBW)]) async throws {
+        var arr: [Any] = []
+        for s in stops.sorted(by: { $0.position < $1.position }) {
+            arr.append(max(0, min(255, s.position)))
+            arr.append(s.color.hex)
+        }
+        guard let data = JSON.data(["palette": arr]) else { throw WLEDError.decoding }
+        try await transport.upload(filename: "palette\(max(0, min(9, slot))).json", data: data)
+    }
+
+    func restorePresets(_ data: Data) async throws {
+        guard JSON.dict(data) != nil else { throw WLEDError.decoding }
+        try await transport.upload(filename: "presets.json", data: data)
     }
 
     func fetchNodes() async throws -> [WLEDNode] {

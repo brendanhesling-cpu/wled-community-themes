@@ -15,6 +15,7 @@ struct SettingsView: View {
     @AppStorage(SettingKey.effectLayout) private var layout = 0
     @AppStorage(SettingKey.showEffectFlags) private var showFlags = true
     @AppStorage(SettingKey.confirmPowerAll) private var confirmAll = false
+    @AppStorage(SettingKey.shakeToShuffle) private var shake = true
     @State private var editingGroup: DeviceGroup?
     @State private var confirmClearColors = false
 
@@ -161,6 +162,7 @@ struct SettingsView: View {
                     }
                     Toggle("Load effect defaults", isOn: $applyDefaults)
                     Toggle("Haptic feedback", isOn: $haptics)
+                    Toggle("Shake for a random effect", isOn: $shake)
                     Toggle("Keep screen awake", isOn: $keepAwake)
                     Toggle("Ask before “All off”", isOn: $confirmAll)
                 } header: {

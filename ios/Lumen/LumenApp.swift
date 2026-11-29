@@ -3,6 +3,7 @@ import AppIntents
 
 @main
 struct LumenApp: App {
+    @UIApplicationDelegateAdaptor(LumenAppDelegate.self) private var appDelegate
     @StateObject private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
 
@@ -17,6 +18,21 @@ struct LumenApp: App {
             RootView()
                 .environmentObject(model)
                 .onOpenURL { url in handle(url) }
+                .onReceive(NotificationCenter.default.publisher(for: .lumenQuickAction)) { note in
+                    if let type = note.object as? String { handleQuickAction(type) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .lumenDeviceShaken)) { _ in
+                    if UserDefaults.standard.bool(forKey: SettingKey.shakeToShuffle) {
+                        model.selected?.randomEffect()
+                        Haptics.success()
+                    }
+                }
+                .task {
+                    if let pending = QuickActionInbox.pending, pending != "lumen.music" {
+                        QuickActionInbox.pending = nil
+                        handleQuickAction(pending)
+                    }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -24,6 +40,15 @@ struct LumenApp: App {
             case .background: model.enterBackground()
             default: break
             }
+        }
+    }
+
+    private func handleQuickAction(_ type: String) {
+        switch type {
+        case "lumen.allOff": model.setPowerAll(false)
+        case "lumen.allOn": model.setPowerAll(true)
+        case "lumen.music": model.tab = .control
+        default: break
         }
     }
 

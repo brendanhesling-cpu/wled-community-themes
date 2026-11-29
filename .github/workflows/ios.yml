@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build and screenshot
@@ -29,12 +33,18 @@ jobs:
 
       - name: Build (iOS Simulator, no signing)
         run: |
-          set -o pipefail
+          set +e
           xcodebuild -project ios/Lumen.xcodeproj -scheme Lumen -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
-            build 2>&1 | tee build.log | grep -E "(error|warning): |BUILD (SUCCEEDED|FAILED)|\*\* " || true
-          test "${PIPESTATUS[0]}" -eq 0
+            build > build.log 2>&1
+          STATUS=$?
+          echo "=============== WARNINGS ==============="
+          grep -E "warning: " build.log | grep -v "appintentsmetadataprocessor" | sort -u | head -80
+          echo "=============== RESULT ==============="
+          grep -E "\*\* BUILD" build.log
+          echo "xcodebuild exit code: $STATUS"
+          exit $STATUS
 
       - name: Show compiler errors
         if: failure()
@@ -79,6 +89,7 @@ jobs:
             done
           done
           ls -la shots
+          test -f shots/dark-control.png
 
       - name: Upload screenshots
         if: always()

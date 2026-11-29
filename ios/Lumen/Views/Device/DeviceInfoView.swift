@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 struct DeviceInfoView: View {
     @EnvironmentObject private var model: AppModel
@@ -8,6 +10,10 @@ struct DeviceInfoView: View {
     @State private var confirmRemove = false
     @State private var name = ""
     @State private var host = ""
+    @State private var shareFile: IdentifiedURL?
+    @State private var importing = false
+    @State private var pendingRestore: Data?
+    @State private var working = false
     @Environment(\.dismiss) private var dismiss
 
     private var info: WLEDInfo? { controller.info }
@@ -130,6 +136,31 @@ struct DeviceInfoView: View {
 
             Section {
                 Button {
+                    backup(config: false)
+                } label: {
+                    Label("Back up presets", systemImage: "square.and.arrow.up")
+                }
+                if !controller.device.isDemo {
+                    Button {
+                        backup(config: true)
+                    } label: {
+                        Label("Back up settings", systemImage: "gearshape.arrow.triangle.2.circlepath")
+                    }
+                }
+                Button {
+                    importing = true
+                } label: {
+                    Label("Restore presets from a file…", systemImage: "square.and.arrow.down")
+                }
+                if working { ProgressView() }
+            } header: {
+                Text("Backup")
+            } footer: {
+                Text("Backups are saved as files you can keep in iCloud Drive or share. Settings backups include your Wi-Fi details, so keep them private.")
+            }
+
+            Section {
+                Button {
                     Task { await controller.refresh(full: true) }
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
@@ -158,6 +189,33 @@ struct DeviceInfoView: View {
         .sheet(item: $webPage) { page in
             SafariView(url: page.url).ignoresSafeArea()
         }
+        .sheet(item: $shareFile) { file in
+            ShareSheet(items: [file.url])
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result else { return }
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            if let data = try? Data(contentsOf: url), JSON.dict(data) != nil {
+                pendingRestore = data
+            } else {
+                controller.toast = "That isn't a presets file."
+            }
+        }
+        .confirmationDialog("Replace all presets on \(controller.device.name) with the ones in this file?",
+                            isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
+                            titleVisibility: .visible) {
+            Button("Replace presets", role: .destructive) {
+                guard let data = pendingRestore else { return }
+                pendingRestore = nil
+                working = true
+                Task {
+                    _ = await controller.restorePresets(from: data)
+                    working = false
+                }
+            }
+        }
+        .toast($controller.toast)
         .confirmationDialog("Restart \(controller.device.name)?", isPresented: $confirmReboot, titleVisibility: .visible) {
             Button("Restart", role: .destructive) { controller.reboot() }
         } message: {
@@ -182,6 +240,16 @@ struct DeviceInfoView: View {
             return "Online"
         case .connecting: return "Connecting…"
         case .offline(let msg): return msg
+        }
+    }
+
+    private func backup(config: Bool) {
+        working = true
+        Task {
+            if let url = await controller.makeBackupFile(config: config) {
+                shareFile = IdentifiedURL(url: url)
+            }
+            working = false
         }
     }
 

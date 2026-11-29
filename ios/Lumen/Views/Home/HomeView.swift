@@ -18,6 +18,7 @@ struct HomeView: View {
                         WelcomeCard()
                     } else {
                         header
+                        ScenesRow()
                         if !model.groups.isEmpty || model.devices.count > 1 { groupsSection }
                         lightsSection
                     }

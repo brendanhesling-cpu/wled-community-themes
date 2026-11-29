@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Darwin
 
 struct DiscoveredDevice: Identifiable, Hashable {
     var host: String
@@ -63,6 +64,79 @@ final class DiscoveryService: ObservableObject {
         for (_, c) in resolving { c.cancel() }
         resolving = [:]
         isScanning = false
+    }
+
+    @Published private(set) var subnetProgress: Double?
+
+    /// Checks every address on the phone's Wi-Fi subnet for a WLED light.
+    /// Slower than Bonjour, but finds lights with mDNS turned off.
+    func scanSubnet() {
+        guard subnetProgress == nil, let ip = DiscoveryService.localIPv4() else {
+            if DiscoveryService.localIPv4() == nil { permissionProblem = true }
+            return
+        }
+        let parts = ip.split(separator: ".")
+        guard parts.count == 4 else { return }
+        let prefix = parts.prefix(3).joined(separator: ".")
+        subnetProgress = 0
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 1.5
+        config.httpMaximumConnectionsPerHost = 1
+        let session = URLSession(configuration: config)
+        Task { @MainActor [weak self] in
+            var done = 0
+            let hosts = (1...254).map { "\(prefix).\($0)" }
+            for batch in stride(from: 0, to: hosts.count, by: 32) {
+                let slice = Array(hosts[batch..<min(hosts.count, batch + 32)])
+                let results = await withTaskGroup(of: (String, WLEDInfo?).self, returning: [(String, WLEDInfo?)].self) { group in
+                    for host in slice {
+                        group.addTask {
+                            guard let url = URL(string: "http://\(host)/json/info"),
+                                  let response = try? await session.data(from: url),
+                                  let info = try? JSONDecoder().decode(WLEDInfo.self, from: response.0),
+                                  info.ver != nil else { return (host, nil) }
+                            return (host, info)
+                        }
+                    }
+                    var collected: [(String, WLEDInfo?)] = []
+                    for await r in group { collected.append(r) }
+                    return collected
+                }
+                done += slice.count
+                guard let self else { return }
+                self.subnetProgress = Double(done) / 254
+                for (host, info) in results {
+                    guard let info else { continue }
+                    let d = DiscoveredDevice(host: host, name: info.name ?? host, mac: info.mac,
+                                             version: info.ver, ledCount: info.leds?.count)
+                    if !self.found.contains(where: { $0.id == d.id }) {
+                        self.found.append(d)
+                        self.found.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                    }
+                }
+            }
+            self?.subnetProgress = nil
+            session.invalidateAndCancel()
+        }
+    }
+
+    static func localIPv4() -> String? {
+        var result: String?
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return nil }
+        defer { freeifaddrs(ifaddr) }
+        for ptr in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let iface = ptr.pointee
+            guard let sa = iface.ifa_addr, sa.pointee.sa_family == UInt8(AF_INET) else { continue }
+            let name = String(cString: iface.ifa_name)
+            guard name == "en0" || (result == nil && name.hasPrefix("en")) else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(sa, socklen_t(sa.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                result = String(cString: host)
+                if name == "en0" { break }
+            }
+        }
+        return result
     }
 
     private func handle(_ results: Set<NWBrowser.Result>) {

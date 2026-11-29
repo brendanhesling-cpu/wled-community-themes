@@ -17,6 +17,7 @@ enum SettingKey {
     static let sliderSendInterval = "sliderSendInterval" // milliseconds
     static let confirmPowerAll = "confirmPowerAll"
     static let hideReserved = "hideReserved"
+    static let shakeToShuffle = "shakeToShuffle"
 }
 
 enum AppSettings {
@@ -35,7 +36,8 @@ enum AppSettings {
             SettingKey.showEffectFlags: true,
             SettingKey.sliderSendInterval: 80,
             SettingKey.confirmPowerAll: false,
-            SettingKey.hideReserved: true
+            SettingKey.hideReserved: true,
+            SettingKey.shakeToShuffle: true
         ])
     }
 

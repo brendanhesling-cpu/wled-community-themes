@@ -1,5 +1,6 @@
 import SwiftUI
 import SafariServices
+import UIKit
 
 // MARK: - Card
 
@@ -383,4 +384,16 @@ struct SafariView: UIViewControllerRepresentable {
 struct IdentifiedURL: Identifiable {
     var url: URL
     var id: String { url.absoluteString }
+}
+
+// MARK: - Share sheet
+
+struct ShareSheet: UIViewControllerRepresentable {
+    var items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

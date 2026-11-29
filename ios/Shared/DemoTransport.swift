@@ -44,8 +44,13 @@ final class DemoTransport: WLEDTransport {
             case "/json/fxdata":
                 return JSON.data(DemoData.effectData) ?? Data()
             case "/json/palx":
-                let palx: [String: Any] = ["m": 0, "p": DemoData.paletteGradients]
+                var gradients = DemoData.paletteGradients
+                for (slot, stops) in customPalettes { gradients[String(255 - slot)] = stops }
+                let palx: [String: Any] = ["m": 0, "p": gradients]
                 return JSON.data(palx) ?? Data()
+            case "/cfg.json":
+                let cfg: [String: Any] = ["id": ["name": "Demo Light"], "hw": ["led": ["total": ledCount]]]
+                return JSON.data(cfg) ?? Data()
             case "/presets.json":
                 var all: [String: Any] = ["0": [String: Any]()]
                 for (k, v) in presets { all[k] = v }
@@ -70,6 +75,31 @@ final class DemoTransport: WLEDTransport {
             return Data("{\"success\":true}".utf8)
         }
     }
+
+    func upload(filename: String, data: Data) async throws {
+        try await Task.sleep(nanoseconds: 80_000_000)
+        locked {
+            if filename == "presets.json", let dict = JSON.dict(data) {
+                var restored: [String: Any] = [:]
+                for (k, v) in dict where k != "0" { restored[k] = v }
+                presets = restored
+            } else if filename.hasPrefix("palette"), let dict = JSON.dict(data), let arr = dict["palette"] as? [Any] {
+                let slot = Int(filename.dropFirst("palette".count).prefix(while: { $0.isNumber })) ?? 0
+                var stops: [[Int]] = []
+                var i = 0
+                while i + 1 < arr.count {
+                    if let pos = JSON.int(arr[i]), let hex = arr[i + 1] as? String, let c = RGBW(hex: hex) {
+                        stops.append([pos, c.r, c.g, c.b])
+                    }
+                    i += 2
+                }
+                customPalettes[slot] = stops
+            }
+        }
+    }
+
+    /// Custom palettes "uploaded" to the demo light, by slot.
+    private var customPalettes: [Int: [[Int]]] = [:]
 
     /// The current demo state (for the in-app live preview renderer).
     func snapshot() -> [String: Any] { locked { state } }
@@ -102,7 +132,7 @@ final class DemoTransport: WLEDTransport {
             "ws": 1,
             "fxcount": DemoData.effectNames.count,
             "palcount": DemoData.paletteNames.count,
-            "cpalcount": 0,
+            "cpalcount": customPalettes.keys.max().map { $0 + 1 } ?? 0,
             "wifi": ["bssid": "AA:BB:CC:DD:EE:FF", "rssi": -54, "signal": 92, "channel": 6] as [String: Any],
             "fs": ["u": 18, "t": 983, "pmt": 1_732_000_000] as [String: Any],
             "ndc": 1,

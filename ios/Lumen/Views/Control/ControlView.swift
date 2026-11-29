@@ -69,9 +69,16 @@ struct ControlView: View {
 // MARK: - Hero
 
 private struct HeroCard: View {
+    enum Tool: String, Identifiable {
+        case music, camera, palette, copy
+        var id: String { rawValue }
+    }
+
     @EnvironmentObject private var model: AppModel
     @ObservedObject var controller: DeviceController
+    @ObservedObject private var music = MusicEngine.shared
     @Binding var showPalettes: Bool
+    @State private var tool: Tool?
 
     var body: some View {
         Card(padding: 18) {
@@ -116,7 +123,32 @@ private struct HeroCard: View {
                         controller.randomColors()
                         Haptics.tap()
                     }
+                    ToggleTile(title: "Music", systemImage: "waveform", isOn: music.isRunning) { tool = .music }
+                    ToggleTile(title: "Camera", systemImage: "camera.fill", isOn: false) { tool = .camera }
+                    ToggleTile(title: "Palette", systemImage: "swatchpalette.fill", isOn: false) { tool = .palette }
+                    ToggleTile(title: "Copy", systemImage: "square.on.square", isOn: false) { tool = .copy }
+                        .disabled(model.devices.count < 2)
                 }
+            }
+        }
+        .sheet(item: $tool) { t in
+            Group {
+                switch t {
+                case .music: MusicView(controller: controller)
+                case .camera: CameraColorView(controller: controller)
+                case .palette: PaletteStudioView(controller: controller)
+                case .copy: CopyLookView(controller: controller)
+                }
+            }
+            .environmentObject(model)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .lumenQuickAction)) { note in
+            if (note.object as? String) == "lumen.music" { tool = .music }
+        }
+        .onAppear {
+            if QuickActionInbox.pending == "lumen.music" {
+                QuickActionInbox.pending = nil
+                tool = .music
             }
         }
     }
@@ -426,6 +458,19 @@ private struct EffectCard: View {
                     } label: {
                         Text("Browse")
                             .font(.subheadline.weight(.semibold))
+                    }
+                }
+                let favorites = controller.effects.filter { model.favoriteEffects.contains($0.name) }
+                if !favorites.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(favorites) { e in
+                                Chip(title: e.name, systemImage: "star.fill", isOn: controller.mainSegment?.fx == e.id) {
+                                    controller.setEffect(e.id)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 2)
                     }
                 }
                 EffectControls(controller: controller, showPalettes: $showPalettes)

@@ -33,8 +33,8 @@ final class DeviceController: ObservableObject, Identifiable {
     nonisolated var id: UUID { deviceID }
     private let deviceID: UUID
 
-    private var client: WLEDClient?
-    private var socket: WLEDSocket?
+    private(set) var client: WLEDClient?
+    private(set) var socket: WLEDSocket?
     private var pollTask: Task<Void, Never>?
     private var demoRenderer: DemoLiveRenderer?
     private var liveViewers = 0
@@ -135,6 +135,7 @@ final class DeviceController: ObservableObject, Identifiable {
             }
             connection = .online
             lastUpdated = Date()
+            SleepTimerActivityManager.sync(device: device, state: state)
             if !catalogLoaded {
                 catalogLoaded = true
                 await loadCatalog()
@@ -142,6 +143,12 @@ final class DeviceController: ObservableObject, Identifiable {
         } catch {
             connection = .offline((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }
+    }
+
+    /// Re-reads effects, palettes (including custom ones) and presets.
+    func refreshCatalog() async {
+        catalogLoaded = false
+        await refresh(full: true)
     }
 
     private func loadCatalog() async {
@@ -364,6 +371,11 @@ final class DeviceController: ObservableObject, Identifiable {
         var patch: [String: Any] = ["nl": nl]
         if on && !isOn { patch["on"] = true }
         send(patch)
+        if on {
+            SleepTimerActivityManager.start(device: device, minutes: minutes ?? state?.nl?.dur ?? 60, color: primaryColor)
+        } else {
+            SleepTimerActivityManager.end(deviceID: device.id)
+        }
     }
 
     func setSync(send sendOn: Bool? = nil, receive: Bool? = nil) {
